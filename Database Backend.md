@@ -16,43 +16,43 @@ The database is intended to be a reasonably small [DuckDB](https://duckdb.org/) 
 
 ## `conf`
 
+**Primary key:** `default` or a scenario name
+
 This table is imported from a YAML or JSON config file.
 To ensure that model parameters and data are kept in a compatible state, configuration/parameters should be read from this table.
 When the config is changed and imported again, this setup _can_ be used to avoid footguns like incompatible parametrizations, e.g. checking that a given data source has indeed been imported from the same exact URL indicated in the config file.
 
-**Primary key:** `default` or a scenario name
-
 ## `ref_coords`
+
+**Primary key:** `id_coord`
 
 The `ref_coords` table specifies the basic coordinates at which the model is set up and run.
 Because these coordinates will often also refer to a surface, a polygon describing each surface may be stored alongside the lat/lon coordinates.
 This table is either constructed based on reference grid specification (e.g. existing LULC data) or derived from parameters (e.g. a hexagonal grid with edge length S and origin at (P, Q)).
 
-**Primary key:** `id_coord`
-
 ## `periods`
+
+**Primary key:** `id_period`
 
 This table identifies periods in the past and future.
 It specifies start and endpoint of a period, and whether it is extrapolated or not.
 It is built from available observation periods
 
-**Primary key:** `id_period`
-
 ## `lulc_data` + `lulc_meta`
+
+**Primary key:** `id_lulc` for the metadata: one ID per land use /cover class
 
 Contains land use / land cover data.
 Each row is unique by a tuple of `(id_coord, date, id_lulc)`.
 The presence of a row is a positive indicator that a given `id_coord` has a given `id_lulc` at `date`.
-
-**Primary key:** `id_lulc` for the metadata: one ID per land use /cover class
 
 ## `pred_data` + `pred_meta`
 
+**Primary key:** `id_lulc` for the metadata: one ID per land use /cover class
+
 Contains land use / land cover data.
 Each row is unique by a tuple of `(id_coord, date, id_lulc)`.
 The presence of a row is a positive indicator that a given `id_coord` has a given `id_lulc` at `date`.
-
-**Primary key:** `id_lulc` for the metadata: one ID per land use /cover class
 
 # Views
 
