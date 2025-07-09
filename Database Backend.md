@@ -16,7 +16,6 @@ The database is intended to be a reasonably small [DuckDB](https://duckdb.org/) 
 
 # Tables
 
-
 ```mermaid
 erDiagram
     conf_t {
