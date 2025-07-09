@@ -1,7 +1,7 @@
 > [!NOTE]
-> The configuration file should describe what settings were used for a specific model run.
-> It's cleaner to hard-code parameters and URLs and such if they are not actually mutable.
-> These should still be recorded along with the model run for reporting purposes, committed to metadata tables.
+> The configuration file describes what _mutable_ settings were used for a specific model run.
+> Non-mutable parameters like URLs and checksums are easier and cleaner to hard code.
+> They should still be recorded for reporting purposes by committing them to metadata tables.
 
 # Config File
 
