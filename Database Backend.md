@@ -138,9 +138,7 @@ erDiagram
 | pk  | colname | type   | description                                                       |
 | --- | ------- | ------ | ----------------------------------------------------------------- |
 | *   | name    | str    | Either 'default' or a scenario name                               |
-|     | config  | struct | A [DuckDB struct][structdocs] or JSON of configuration parameters |
-
-[structdocs]: https://duckdb.org/docs/stable/sql/data_types/struct
+|     | config  | struct | A JSON of configuration parameters                                |
 
 This table is imported from a single YAML or JSON config file per scenario.
 To ensure that model parameters and data are kept in a compatible state, configuration/parameters should be read from this table.
