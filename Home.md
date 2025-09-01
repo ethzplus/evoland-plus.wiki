@@ -91,11 +91,11 @@ flowchart TD
     estimation --> projection
     projection@{shape : terminal, label: "LULC projection\n @ t+1"}
     projection -->|Next iteration with t+1 as t| estimation
-      
+
     classDef phase fill:#f9f9f990,stroke:#333,stroke-dasharray:2 4,color:#000000
     classDef data fill:#ddf1d5,stroke:#82b366,color:#000000
     classDef user_input fill:#fff2cc,stroke:#d6b655,color:#000000
-    
+
     class calibration,preparation,estimation,allocation phase
     class predictors,lulc_data,projection data
     class config user_input
