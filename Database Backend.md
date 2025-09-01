@@ -1,6 +1,6 @@
 # Overview
 
-The database is intended to be a reasonably small [DuckDB](https://duckdb.org/) file that includes the following information:
+The database will be a [DuckDB](https://duckdb.org/) file that includes the following information:
 
 - `conf_t`: Configuration & Parametrization (struct/json)
 - `coords_t`: Landscape tessellation (base grid, polygons, centroids)
@@ -237,6 +237,11 @@ Example of non-viability: A model may contain an "other" class that is valuable 
 Since this "other" class holds no information on what class may come next, the "other" class could only increase in area, but never decrease.
 Another exemption for the viability of modelling a transition is because the set of observations may be too limited for statistical inference.
 
+> [!NOTE]
+> The previous generation of evoland considered the viability of modelling a transition for each `id_period`.
+> By tying the identity of a transition to a (training) period, we lose out on the data provided by previous periods.
+> The identification of a transition with a period needs to be discussed.
+
 | pk  | uniqueness | colname           | type  | description                                                                  |
 | --- | ---------- | ----------------- | ----- | ---------------------------------------------------------------------------- |
 | *   |            | id_trans          | int   | Unique ID for each transition                                                |
@@ -305,7 +310,7 @@ The table is populated in the following manner:
 
 [rocauc]: https://en.wikipedia.org/wiki/Receiver_operating_characteristic#Area_under_the_curve
 
-##  `alloc_params_t`
+## `alloc_params_t`
 
 | colname         | type | description                                                                    |
 | --------------- | ---- | ------------------------------------------------------------------------------ |
