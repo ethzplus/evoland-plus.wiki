@@ -33,8 +33,8 @@ erDiagram
     }
     periods_t {
         int id_period PK
-        date start
-        date end
+        date start_date
+        date end_date
         bool is_extrapolated
     }
     lulc_meta_t {
@@ -168,8 +168,8 @@ This table is either constructed based on reference grid specification (e.g. exi
 | pk  | colname         | type | description                                |
 | --- | --------------- | ---- | ------------------------------------------ |
 | *   | id_period       | int  | Unique ID for each period                  |
-|     | start           | date | Inclusive boundary for start               |
-|     | end             | date | Exclusive boundary for end                 |
+|     | start_date           | date | Inclusive boundary for start          |
+|     | end_date             | date | Exclusive boundary for end            |
 |     | is_extrapolated | bool | False if observation, true if extrapolated |
 
 This table identifies periods in the past and future.

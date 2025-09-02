@@ -16,19 +16,19 @@ This is an R6 object representing a duckdb database connection.
 It has the following methods: `initialize`, `commit`, `fetch`.
 
 - `initialize` has the arguments `path (str)` and `write (bool)`, automatically called when creating a new object.
-    - If `path` exists, register a connection object. `write = FALSE` requires this.
-    - If `path` does not exist, set up a new database using a SQL schema derived from [[Database Backend]].
+  - If `path` exists, register a connection object. `write = FALSE` requires this.
+  - If `path` does not exist, set up a new database using a SQL schema derived from [[Database Backend]].
 
 - `commit` has the arguments `x` and `mode`.
-    - The `mode` can be set to append, upsert, or overwrite. Defaults to append.
-    - The most specific S3 class of `x` is used to determine the targeted table. See [[below|#table-classes]].
-    - Database consistency checks are deferred to the database, e.g. `lulc_data_t` can only be inserted after `lulc_meta_t` has been written to the database due to the foreign key constraint.
-    - The method is called for its side-effects on the database and returns NULL on successful completion. It does not try to catch exceptions.
+  - The `mode` can be set to append, upsert, or overwrite. Defaults to append.
+  - The most specific S3 class of `x` is used to determine the targeted table. See [[below|#table-classes]].
+  - Database consistency checks are deferred to the database, e.g. `lulc_data_t` can only be inserted after `lulc_meta_t` has been written to the database due to the foreign key constraint.
+  - The method is called for its side-effects on the database and returns NULL on successful completion. It does not try to catch exceptions.
 
 - `fetch` has the argument `x (str)` and `where (str)`; used to retrieve table objects from the DB.
-    - `x` is the name of a database object, either table or view.
-    - `where` is a SQL where query
-    - This method returns a database object in the S3 class it belongs to, see below.
+  - `x` is the name of a database object, either table or view.
+  - `where` is a SQL where query
+  - This method returns a database object in the S3 class it belongs to, see below.
 
 ### Table Classes
 
