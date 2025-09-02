@@ -5,8 +5,8 @@ However, a language agnostic representation of statistical model objects (e.g. r
 Hence, a concrete implementation needs to be tied to a specific software environment.
 The implementation of the logic will be in R and will be organised in a package structure.
 
-See the [[package dev intro|#very-short-intro-to-r-package-development]] for an overview and principles.
-See the [[three phases|#three-phases-preparation-calibration-prediction-allocation]] for an outline of what package functions are associated with which phase.
+See the [package dev intro](#very-short-intro-to-r-package-development) for an overview and principles.
+See the [three phases](#three-phases-preparation-calibration-prediction--allocation) for an outline of what package functions are associated with which phase.
 
 ## Classes of R Package
 
@@ -21,7 +21,7 @@ It has the following methods: `initialize`, `commit`, `fetch`.
 
 - `commit` has the arguments `x` and `mode`.
   - The `mode` can be set to append, upsert, or overwrite. Defaults to append.
-  - The most specific S3 class of `x` is used to determine the targeted table. See [[below|#table-classes]].
+  - The most specific S3 class of `x` is used to determine the targeted table. See [below](#table-classes).
   - Database consistency checks are deferred to the database, e.g. `lulc_data_t` can only be inserted after `lulc_meta_t` has been written to the database due to the foreign key constraint.
   - The method is called for its side-effects on the database and returns NULL on successful completion. It does not try to catch exceptions.
 
@@ -105,6 +105,6 @@ The roxygen `@importFrom` should be used for functions that are called so often 
 
 Tentatively, the package will build on [tidymodels](https://www.tidymodels.org/) packages, even though it leads to a large amount of recursive dependencies, and thus eventual breakage[^lifecycle].
 
-Serialization of objects benefits hugely from the [`qs`](https://github.com/qsbase/qs) package.
-
 [^lifecycle]: The tidyverse packages have a nasty habit of making breaking changes. What could make this clearer than the existence of the [`lifecycle`](https://github.com/r-lib/lifecycle) package. Also check out the [tinyverse](https://www.tinyverse.org/).
+
+Serialization of objects benefits hugely from the [`qs`](https://github.com/qsbase/qs) package.
