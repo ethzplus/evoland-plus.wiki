@@ -2,7 +2,7 @@
 
 The database will be a [DuckDB](https://duckdb.org/) file that includes the following information:
 
-- `conf_t`: Configuration & Parametrization (struct/json)
+- `config_t`: Configuration & Parametrization (struct/json)
 - `coords_t`: Landscape tessellation (base grid, polygons, centroids)
 - `periods_t`: Time periods metadata
 - `lulc_data_t` + `lulc_meta_t`: LULC data and metadata
@@ -18,7 +18,7 @@ The database will be a [DuckDB](https://duckdb.org/) file that includes the foll
 
 ```mermaid
 erDiagram
-    conf_t {
+    config_t {
         string name PK
         struct config
     }
@@ -133,7 +133,7 @@ erDiagram
     alloc_params_t zero or more to 1 periods_t : "id_period"
 ```
 
-## `conf_t`
+## `config_t`
 
 | pk  | colname | type   | description                                                       |
 | --- | ------- | ------ | ----------------------------------------------------------------- |
@@ -152,9 +152,9 @@ When a config is added or overwritten, this setup _can_ be used to avoid footgun
 | pk  | colname      | type              | description                                   |
 | --- | ------------ | ----------------- | --------------------------------------------- |
 | *   | id_coord     | int               | Unique ID for each reference coordinate pair  |
-|     | lon          | float             | aka x coord, CRS to be stored in `conf_t`     |
-|     | lat          | float             | aka y coord, CRS to be stored in `conf_t`     |
-|     | elevation    | float             | aka z coord, CRS to be stored in `conf_t`     |
+|     | lon          | float             | aka x coord, CRS to be stored in `config_t`     |
+|     | lat          | float             | aka y coord, CRS to be stored in `config_t`     |
+|     | elevation    | float             | aka z coord, CRS to be stored in `config_t`     |
 |     | region       | enum              | region, determined at population time         |
 |     | geom_point   | point             | xyz from above but as simple feature          |
 |     | geom_polygon | polygon, nullable | If the point describes a surface, its polygon |

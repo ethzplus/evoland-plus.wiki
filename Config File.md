@@ -9,6 +9,7 @@
 # Config for graphs and tables being produced
 reporting:
   scenario_name: Naturalistic Futuristic Framework No. 1
+  shortname: nff_no1
   # Should the datetime be included in output? Not relevant for publication, but very handy
   # when you're experimenting
   include_datetime: true
@@ -20,8 +21,12 @@ reporting:
 coords:
   type: square # could also be hexagonal or triangular or polygon
   epsg: 2056 # also provides the unit
-  extent: minlat, minlon, maxlat, maxlon # following either terra or stars convention
-  resolution: 100 # would be 100m in CH1903+ / LV95
+  extent: # following terra::SpatExtent convention
+    - minlon
+    - maxlon
+    - minlat
+    - maxlat
+  resolution: 100 # unit according to EPSG; would be 100m in CH1903+ / LV95
 
 lulc_data:
   # Eventually you would choose your data provider here, but let's assume it's the Arealstatistik for now
@@ -35,24 +40,34 @@ lulc_classes:
   forest:
     # pretty name for reporting
     pretty_name: Forest
-    # aggregation: comma separated list of underlying classes. if the LULC data source
-    # does not require aggregation, this parameter can be left off.
-    # an idiomatic yaml list would make the file illegible, so i'd rather add a parsing
-    # step here
-    aggregation: 1, 2, 3, 4
+    # aggregation: list of underlying classes. if the LULC data source does not require
+    # aggregation, this parameter can be left off.
+    aggregation:
+      - 1
+      - 2
+      - 3
+      - 4
   arable:
     pretty_name: Arable Land
-    aggregation: 4, 6
+    aggregation:
+      - 4
+      - 6
   water:
     pretty_name: Lakes and Rivers
-    aggregation: 8, 9
+    aggregation:
+      - 8
+      - 9
   # Questionable: do we need an "other" class if this is conceptually very close to
   # setting the class to NA / NULL? essentially, we're saying "we know there is a class
   # here, so it's not nothing, but we also cannot apply useful transitions to it in the
   # future"
   other:
     pretty_name: Other Classes
-    aggregation: 12, 13, 14, 49
+    aggregation:
+      - 12
+      - 13
+      - 14
+      - 49
 
 pred_data:
   noise:
