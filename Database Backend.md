@@ -10,7 +10,7 @@ The database will be a [DuckDB](https://duckdb.org/) file that includes the foll
 - `trans_meta_t`: Transition metadata, indicating the viability of modelling them from a statistical or conceptual point
 - `trans_preds_t`: Transitions and their associations to predictors (m to n relation)
 - `intrv_data_t` + `intrv_meta_t`: Interventions (masks, values) with their parameters (struct/json)
-    - Examples: Forced assignment of deglaciating areas, reduced likelihood of transition in protected areas
+  - Examples: Forced assignment of deglaciating areas, reduced likelihood of transition in protected areas
 - `trans_models_t`: Storing model metadata and model objects.
 - `alloc_params_t`: Storing the allocation parametrization
 
@@ -135,10 +135,10 @@ erDiagram
 
 ## `config_t`
 
-| pk  | colname | type   | description                                                       |
-| --- | ------- | ------ | ----------------------------------------------------------------- |
-| *   | name    | str    | Either 'default' or a scenario name                               |
-|     | config  | struct | A JSON of configuration parameters                                |
+| pk  | colname | type   | description                         |
+| --- | ------- | ------ | ----------------------------------- |
+| \*  | name    | str    | Either 'default' or a scenario name |
+|     | config  | struct | A JSON of configuration parameters  |
 
 This table is imported from a single YAML or JSON config file per scenario.
 To ensure that model parameters and data are kept in a compatible state, configuration/parameters should be read from this table.
@@ -151,10 +151,10 @@ When a config is added or overwritten, this setup _can_ be used to avoid footgun
 
 | pk  | colname      | type              | description                                   |
 | --- | ------------ | ----------------- | --------------------------------------------- |
-| *   | id_coord     | int               | Unique ID for each reference coordinate pair  |
-|     | lon          | float             | aka x coord, CRS to be stored in `config_t`     |
-|     | lat          | float             | aka y coord, CRS to be stored in `config_t`     |
-|     | elevation    | float             | aka z coord, CRS to be stored in `config_t`     |
+| \*  | id_coord     | int               | Unique ID for each reference coordinate pair  |
+|     | lon          | float             | aka x coord, CRS to be stored in `config_t`   |
+|     | lat          | float             | aka y coord, CRS to be stored in `config_t`   |
+|     | elevation    | float             | aka z coord, CRS to be stored in `config_t`   |
 |     | region       | enum              | region, determined at population time         |
 |     | geom_point   | point             | xyz from above but as simple feature          |
 |     | geom_polygon | polygon, nullable | If the point describes a surface, its polygon |
@@ -167,9 +167,9 @@ This table is either constructed based on reference grid specification (e.g. exi
 
 | pk  | colname         | type | description                                |
 | --- | --------------- | ---- | ------------------------------------------ |
-| *   | id_period       | int  | Unique ID for each period                  |
-|     | start_date           | date | Inclusive boundary for start          |
-|     | end_date             | date | Exclusive boundary for end            |
+| \*  | id_period       | int  | Unique ID for each period                  |
+|     | start_date      | date | Inclusive boundary for start               |
+|     | end_date        | date | Exclusive boundary for end                 |
 |     | is_extrapolated | bool | False if observation, true if extrapolated |
 
 This table identifies periods in the past and future.
@@ -182,7 +182,7 @@ Each period is left-inclusive, i.e. in case of doubt assigned to the anterior cl
 
 | pk  | colname     | type | description                                               |
 | --- | ----------- | ---- | --------------------------------------------------------- |
-| *   | id_lulc     | int  | Unique ID for each land use class                         |
+| \*  | id_lulc     | int  | Unique ID for each land use class                         |
 |     | name        | str  | Name for use in code and queries, e.g. `forest_dense`     |
 |     | pretty_name | str  | Long name for plots/output e.g. _Dense/Old Growth Forest_ |
 |     | description | str  | Long description / operationalisation                     |
@@ -195,9 +195,9 @@ If `coords_t` is irregular, you can rasterize according to your raster specs.
 
 | uniqueness | colname   | type           | description                          |
 | ---------- | --------- | -------------- | ------------------------------------ |
-| *          | id_coord  | int            | PK from `coords_t`                   |
-| *          | id_lulc   | int            | PK from `lulc_meta_t`                |
-| *          | id_period | int            | PK from `periods_t`                  |
+| \*         | id_coord  | int            | PK from `coords_t`                   |
+| \*         | id_lulc   | int            | PK from `lulc_meta_t`                |
+| \*         | id_period | int            | PK from `periods_t`                  |
 |            | date      | date, nullable | Exact date, if available [^datenull] |
 
 [^datenull]: Some observational datasets, e.g. the Swiss [_Surface Statistics_](https://www.bfs.admin.ch/bfs/de/home/statistiken/raum-umwelt/nomenklaturen/arealstatistik.html), may have exact dates associated with individual `id_coord, id_lulc` combinations. This can potentially be useful for auxiliary data.
@@ -208,7 +208,7 @@ If `coords_t` is irregular, you can rasterize according to your raster specs.
 
 | pk  | colname       | type          | description                                            |
 | --- | ------------- | ------------- | ------------------------------------------------------ |
-| *   | id_pred       | int           | Unique ID for each predictor                           |
+| \*  | id_pred       | int           | Unique ID for each predictor                           |
 |     | name          | str           | Name for use in code and queries, e.g. `distance_road` |
 |     | pretty_name   | str           | Name of the predictor, e.g. _Distance To Closest Road_ |
 |     | description   | str           | Long description / operationalisation                  |
@@ -223,9 +223,9 @@ If `coords_t` is irregular, you can rasterize according to your raster specs.
 
 | uniqueness | colname   | type             | description           |
 | ---------- | --------- | ---------------- | --------------------- |
-| *          | id_pred   | int              | PK from `pred_meta_t` |
-| *          | id_coord  | int              | PK from `coords_t`    |
-| *          | id_period | int              | PK from `periods_t`   |
+| \*         | id_pred   | int              | PK from `pred_meta_t` |
+| \*         | id_coord  | int              | PK from `coords_t`    |
+| \*         | id_period | int              | PK from `periods_t`   |
 |            | value     | float, int, bool | Predictor value       |
 
 ## `trans_meta_t`
@@ -242,9 +242,9 @@ Another exemption for the viability of modelling a transition is because the set
 
 | pk  | uniqueness | colname           | type  | description                                                                  |
 | --- | ---------- | ----------------- | ----- | ---------------------------------------------------------------------------- |
-| *   |            | id_trans          | int   | Unique ID for each transition                                                |
-|     | *          | id_lulc_anterior  | int   | PK from `lulc_meta_t`, id before transition                                  |
-|     | *          | id_lulc_posterior | int   | PK from `lulc_meta_t`, id after transition                                   |
+| \*  |            | id_trans          | int   | Unique ID for each transition                                                |
+|     | \*         | id_lulc_anterior  | int   | PK from `lulc_meta_t`, id before transition                                  |
+|     | \*         | id_lulc_posterior | int   | PK from `lulc_meta_t`, id after transition                                   |
 |     |            | cardinality       | int   | How many times this transition occurred                                      |
 |     |            | frequency_rel     | float | Frequency of this transition in relation to all transitions in this timestep |
 |     |            | frequency_abs     | float | Frequency of this transition in relation to all coordinates                  |
@@ -258,8 +258,8 @@ In the absence of a feature selection step, it would default to the cartesian pr
 
 | uniqueness | colname  | type | description            |
 | ---------- | -------- | ---- | ---------------------- |
-| *          | id_pred  | int  | PK from `pred_meta_t`  |
-| *          | id_trans | int  | PK from `trans_meta_t` |
+| \*         | id_pred  | int  | PK from `pred_meta_t`  |
+| \*         | id_trans | int  | PK from `trans_meta_t` |
 
 ## `intrv_data_t` + `intrv_meta_t`
 
@@ -268,7 +268,7 @@ Tables containing auxiliary information for _interventions_, that is: manipulati
 
 | pk  | colname        | type      | description                                               |
 | --- | -------------- | --------- | --------------------------------------------------------- |
-| *   | id_intrv       | int       | Unique ID for each intervention                           |
+| \*  | id_intrv       | int       | Unique ID for each intervention                           |
 |     | id_period_list | list(int) | Associated periods for intervention                       |
 |     | id_trans_list  | list(int) | Associated transitions for intervention                   |
 |     | name           | str       | Name for use in code and queries, e.g. `pa_expansion`     |
@@ -282,8 +282,8 @@ If `params` is not NULL, it can be used to hold auxiliary values, as maps do not
 
 | uniqueness | colname  | type          | description                       |
 | ---------- | -------- | ------------- | --------------------------------- |
-| *          | id_intrv | int           | PK from `pred_meta_t`             |
-| *          | id_coord | int           | PK from `coords_t`                |
+| \*         | id_intrv | int           | PK from `pred_meta_t`             |
+| \*         | id_coord | int           | PK from `coords_t`                |
 |            | params   | Map, nullable | Auxiliary params for intervention |
 
 ## `trans_models_t`
