@@ -28,7 +28,6 @@ erDiagram
         float lat
         float elevation
         enum region
-        point geom_point
         polygon geom_polygon
     }
     periods_t {
@@ -154,9 +153,8 @@ When a config is added or overwritten, this setup _can_ be used to avoid footgun
 | \*  | id_coord     | int               | Unique ID for each reference coordinate pair  |
 |     | lon          | float             | aka x coord, CRS to be stored in `config_t`   |
 |     | lat          | float             | aka y coord, CRS to be stored in `config_t`   |
-|     | elevation    | float             | aka z coord, CRS to be stored in `config_t`   |
-|     | region       | enum              | region, determined at population time         |
-|     | geom_point   | point             | xyz from above but as simple feature          |
+|     | elevation    | float, nullable   | aka z coord, CRS to be stored in `config_t`   |
+|     | region       | enum, nullable    | region, determined at population time         |
 |     | geom_polygon | polygon, nullable | If the point describes a surface, its polygon |
 
 The `coords_t` table specifies the basic coordinates at which the model is set up and run.
