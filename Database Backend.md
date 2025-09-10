@@ -19,8 +19,8 @@ The database will be a [DuckDB](https://duckdb.org/) file that includes the foll
 ```mermaid
 erDiagram
     config_t {
-        string name PK
         struct config
+        blob r_obj
     }
     coords_t {
         int id_coord PK
@@ -134,17 +134,16 @@ erDiagram
 
 ## `config_t`
 
-| pk  | colname | type   | description                         |
-| --- | ------- | ------ | ----------------------------------- |
-| \*  | name    | str    | Either 'default' or a scenario name |
-|     | config  | struct | A JSON of configuration parameters  |
+| pk  | colname | type   | description                                                             |
+| --- | ------- | ------ | ----------------------------------------------------------------------- |
+|     | config  | struct | A JSON of configuration parameters                                      |
+|     | r_obj   | blob   | A [qs](https://cran.r-project.org/package=qs) object for type stability |
 
-This table is imported from a single YAML or JSON config file per scenario.
+This table is imported from a single YAML file.
 To ensure that model parameters and data are kept in a compatible state, configuration/parameters should be read from this table.
-When a config is added or overwritten, this setup _can_ be used to avoid footguns like incompatible parametrizations, e.g. checking that a given data source has indeed been imported from the same exact URL indicated in the config file.
+This setup _can_ be used to validate the database state.
 
-> [!NOTE]
-> Tacking additional scenarios onto the same database is in principle possible, but it may lead to database files containing stale data sources that are not applicable to the scenario of interest.
+> Tacking additional scenarios onto the same database would require a host of additional assumptions about which parts of the database are tied to scenarios and which are not.
 
 ## `coords_t`
 
