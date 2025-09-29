@@ -54,7 +54,7 @@ erDiagram
         string pretty_name
         string description
         string orig_format
-        string url
+        list url
         string unit
         map factor_levels
     }
@@ -203,16 +203,16 @@ If `coords_t` is irregular, you can rasterize according to your raster specs.
 
 `pred_meta_t` describes metadata for each predictor.
 
-| pk  | colname       | type          | description                                            |
-| --- | ------------- | ------------- | ------------------------------------------------------ |
-| \*  | id_pred       | int           | Unique ID for each predictor                           |
-|     | name          | str           | Name for use in code and queries, e.g. `distance_road` |
-|     | pretty_name   | str           | Name of the predictor, e.g. _Distance To Closest Road_ |
-|     | description   | str           | Long description / operationalisation                  |
-|     | orig_format   | str           | Orig. format: "polygons, annual", "100m raster, daily" |
-|     | url           | str           | Where the data were fetched (maybe validate URL)       |
-|     | unit          | str, nullable | SI-compatible unit, nullable for categorical values    |
-|     | factor_levels | map, nullable | {int: str} map to recover factor levels                |
+| pk  | colname       | type                          | description                                            |
+| --- | ------------- | ----------------------------- | ------------------------------------------------------ |
+| \*  | id_pred       | int                           | Unique ID for each predictor                           |
+|     | name          | str                           | Name for use in code and queries, e.g. `distance_road` |
+|     | pretty_name   | str                           | Name of the predictor, e.g. _Distance To Closest Road_ |
+|     | description   | str, nullable                 | Long description / operationalisation                  |
+|     | orig_format   | str, nullable                 | Orig. format: "polygons, annual", "100m raster, daily" |
+|     | sources       | list of structs (url, md5sum) | Where the data were fetched (maybe validate URL)       |
+|     | unit          | str, nullable                 | SI-compatible unit, nullable for categorical values    |
+|     | factor_levels | map, nullable                 | {int: str} map to recover factor levels                |
 
 `pred_data_t` is not actually a single table: multiple tables are employed to efficiently store different data types:
 `pred_data_t_float`, `pred_data_t_int`, `pred_data_t_bool` hold the according values.
@@ -263,18 +263,19 @@ In the absence of a feature selection step, it would default to the cartesian pr
 Tables containing auxiliary information for _interventions_, that is: manipulations of LULC transition potential, or outright overrides of LULC change predictions.
 `intrv_meta_t` describes metadata for each intervention.
 
-| pk  | colname        | type      | description                                               |
-| --- | -------------- | --------- | --------------------------------------------------------- |
-| \*  | id_intrv       | int       | Unique ID for each intervention                           |
-|     | id_period_list | list(int) | Associated periods for intervention                       |
-|     | id_trans_list  | list(int) | Associated transitions for intervention                   |
-|     | name           | str       | Name for use in code and queries, e.g. `pa_expansion`     |
-|     | pretty_name    | str       | Name of the intervention, e.g. _Protected Area Expansion_ |
-|     | description    | str       | Long description / operationalisation                     |
-|     | has_mask       | bool      | SI-compatible unit, nullable for categorical values       |
-|     | params         | struct    | may also have to be JSON for unstructured params          |
+| pk  | colname        | type                          | description                                               |
+| --- | -------------- | ----------------------------- | --------------------------------------------------------- |
+| \*  | id_intrv       | int                           | Unique ID for each intervention                           |
+|     | id_period_list | list(int)                     | Associated periods for intervention                       |
+|     | id_trans_list  | list(int)                     | Associated transitions for intervention                   |
+|     | name           | str                           | Name for use in code and queries, e.g. `pa_expansion`     |
+|     | pretty_name    | str                           | Name of the intervention, e.g. _Protected Area Expansion_ |
+|     | description    | str                           | Long description / operationalisation                     |
+|     | sources        | list of structs (url, md5sum) | Where the data were fetched (maybe validate URL)          |
+|     | params         | Map                           | may also have to be JSON for unstructured params          |
 
-`intrv_data_t` is used both for a mask: `(id_intrv, id_coord)` indicates a positive mask value, i.e. a given coordinate pair is affected by a given intervention.
+`intrv_data_t` is used both for the direct parameter storage and implicitly as a mask.
+`(id_intrv, id_coord)` being defined indicates a positive mask value, i.e. a given coordinate pair is affected by a given intervention.
 If `params` is not NULL, it can be used to hold auxiliary values, as maps do not require the same keys on all rows.
 
 | uniqueness | colname  | type          | description                       |
