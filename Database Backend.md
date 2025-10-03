@@ -81,16 +81,16 @@ erDiagram
         int id_intrv PK
         list id_period_list
         list id_trans_list
+        bool pre_allocation
         string name
         string pretty_name
         string description
-        bool has_mask
-        struct params
+        struct sources
+        map params
     }
-    intrv_data_t {
+    intrv_masks_t {
         int id_intrv PK
         int id_coord PK
-        map params
     }
     trans_models_t {
         int id_trans
@@ -122,8 +122,8 @@ erDiagram
     trans_preds_t zero or more to 1 pred_meta_t : "id_pred"
     trans_preds_t zero or more to 1 trans_meta_t : "id_trans"
 
-    intrv_data_t zero or more to 1 intrv_meta_t : "id_intrv"
-    intrv_data_t zero or more to 1 coords_t : "id_coord"
+    intrv_masks_t zero or more to 1 intrv_meta_t : "id_intrv"
+    intrv_masks_t zero or more to 1 coords_t : "id_coord"
 
     trans_models_t zero or more to 1 trans_meta_t : "id_trans"
     trans_models_t zero or more to 1 periods_t : "id_period"
@@ -258,7 +258,7 @@ In the absence of a feature selection step, it would default to the cartesian pr
 | \*         | id_pred  | int  | PK from `pred_meta_t`  |
 | \*         | id_trans | int  | PK from `trans_meta_t` |
 
-## `intrv_data_t` + `intrv_meta_t`
+## `intrv_masks_t` + `intrv_meta_t`
 
 Tables containing auxiliary information for _interventions_, that is: manipulations of LULC transition potential, or outright overrides of LULC change predictions.
 `intrv_meta_t` describes metadata for each intervention.
@@ -268,21 +268,20 @@ Tables containing auxiliary information for _interventions_, that is: manipulati
 | \*  | id_intrv       | int                           | Unique ID for each intervention                           |
 |     | id_period_list | list(int)                     | Associated periods for intervention                       |
 |     | id_trans_list  | list(int)                     | Associated transitions for intervention                   |
+|     | pre_allocation | bool                          | Whether intervention occurs before allocation step        |
 |     | name           | str                           | Name for use in code and queries, e.g. `pa_expansion`     |
 |     | pretty_name    | str                           | Name of the intervention, e.g. _Protected Area Expansion_ |
 |     | description    | str                           | Long description / operationalisation                     |
 |     | sources        | list of structs (url, md5sum) | Where the data were fetched (maybe validate URL)          |
-|     | params         | Map                           | may also have to be JSON for unstructured params          |
+|     | params         | Map                           | Intervention parameters, structured as key-value pairs    |
 
-`intrv_data_t` is used both for the direct parameter storage and implicitly as a mask.
-`(id_intrv, id_coord)` being defined indicates a positive mask value, i.e. a given coordinate pair is affected by a given intervention.
-If `params` is not NULL, it can be used to hold auxiliary values, as maps do not require the same keys on all rows.
+`intrv_masks_t` is used to store intervention masks, defining which coordinate pairs are affected by each intervention.
+The presence of `(id_intrv, id_coord)` indicates a positive mask value, i.e. a given coordinate pair is affected by a given intervention.
 
-| uniqueness | colname  | type          | description                       |
-| ---------- | -------- | ------------- | --------------------------------- |
-| \*         | id_intrv | int           | PK from `pred_meta_t`             |
-| \*         | id_coord | int           | PK from `coords_t`                |
-|            | params   | Map, nullable | Auxiliary params for intervention |
+| uniqueness | colname  | type | description               |
+| ---------- | -------- | ---- | ------------------------- |
+| \*         | id_intrv | int  | PK from `intrv_meta_t`    |
+| \*         | id_coord | int  | PK from `coords_t`        |
 
 ## `trans_models_t`
 

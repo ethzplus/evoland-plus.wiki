@@ -1,7 +1,7 @@
 > [!NOTE]
 > The configuration file describes what _mutable_ settings were used for a specific model run.
-> Non-mutable parameters like URLs and checksums are easier and cleaner to hard code.
-> They should still be recorded for reporting purposes by committing them to metadata tables.
+> Some non-mutable parameters are easier and cleaner to hard code. They should still be
+> recorded for reporting purposes by committing them to metadata tables where appropriate.
 
 # Config File
 
@@ -21,11 +21,11 @@ reporting:
 coords:
   type: square # could also be hexagonal or triangular or polygon
   epsg: 2056 # also provides the unit
-  extent: # following terra::SpatExtent convention
-    - minlon
-    - maxlon
-    - minlat
-    - maxlat
+  extent: # where x = longitude, y = latitude
+    xmin: 2480000
+    xmax: 2481000
+    ymin: 1070000
+    ymax: 1071000
   resolution: 100 # unit according to EPSG; would be 100m in CH1903+ / LV95
 
 lulc_data:
@@ -73,11 +73,21 @@ pred_data:
   noise:
     unit: dBa
     pretty_name: Maximum noise exposure
-    source:
+    orig_format: 10m*10m raster
+    description: The maximum across all sonBASE noise exposure categories, i.e. daytime & nighttime road & rail exposure
+    sources:
       - url: https://data.geo.admin.ch/ch.bafu.laerm-strassenlaerm_tag/laerm-strassenlaerm_tag/laerm-strassenlaerm_tag_2056.tif
-        md5sum: something
+        md5sum: a4b9f1c04ee63824f18852bfd1eecbdd
       - url: https://data.geo.admin.ch/ch.bafu.laerm-bahnlaerm_nacht/laerm-bahnlaerm_nacht/laerm-bahnlaerm_nacht_2056.tif
-        md5sum: somethingelse
+        md5sum: 4b782128495b5af8467e2259bd57def2
+  distance_to_lake:
+    unit: m
+    pretty_name: Distance to closest lake
+    format: vector
+    description: Derived from swissTLM3D
+    sources:
+      - url: https://data.geo.admin.ch/ch.swisstopo.swisstlm3d/swisstlm3d_2025-03/swisstlm3d_2025-03_2056_5728.gpkg.zip
+        md5sum: ecb3bcfbf6316c6e7542e20de24f61b7
 
 # Settings for transition modelling
 transitions:
@@ -91,9 +101,13 @@ transitions:
   predictor_selection:
     colinearity_threshold: 0.2
     colinearity_method: GLM
-  disallowed: # disallowed transitions: where logic forbids transitions
-    water: other # water to other
-    other: forest # other to forest, see comment if an explicit "other" class is a good concept
+  disallowed: # disallowed transitions: where logic forbids transitions. can use yaml ~ or null for "any"
+    - from: water
+      to: ~
+    - from: ~
+      to: water
+    - from: other
+      to: ~
 
 periods:
   # Periods are declared independently of lulc or predictor data. Either nearest neighbor or linear
@@ -104,24 +118,44 @@ periods:
   end_extrapolated: 2060-12-01
 
 # Settings for interventions (altering probabilities, overriding allocations)
-interventions_pre_allocation:
+interventions:
   protected_areas: # name is tied to logic that reads these parameters
+    pre_allocation: true
     pretty_name: Nature protection areas
-    masks:
-      - $cachedir/protected_areas.gpkg
+    description: >
+      This intervention introduces additional protected areas (PAs);
+      urbanisation or agricultural expansion is prohibited within a PA once established.
+    start_intervention: 2045-01-01
+    end_intervention: 2060-01-01
+    transitions:
+      - 1
+      - 2
+    sources:
+      - url: file:///somedir/protected_areas.gpkg
+        md5sum: something
   glaciers:
+    pre_allocation: false
     pretty_name: Deglaciation
-    id_scenariomip: SSP1-2.6
-    masks:
+    description: Deterministic transitions based on GloGEM
+    sources:
       # An intervention may read from a set of files.
       # The temporal evolution expressed here could also be (more reliably) be expressed
       # in a netcdf/hdf
-      - $cachedir/glacier_extent_2020.tif
-      - $cachedir/glacier_extent_2030.tif
-      - $cachedir/glacier_extent_2040.tif
-  forest_expansion:
+      - url: file:///somedir/glacier_extent_2030.tif
+        md5sum: something
+      - url: file:///somedir/glacier_extent_2040.tif
+        md5sum: something
+      - url: file:///somedir/glacier_extent_2050.tif
+        md5sum: something
+      - url: file:///somedir/glacier_extent_2060.tif
+        md5sum: something
+  hydro_predictors:
+    pre_allocation: true
     # An intervention may also just use existing predictor data
-    pretty_name: Ecohydrological Covariates
+    pretty_name: Hydrological predictor variables
+    description: Provide refined predictor variables based on the rsplash hydrological model.
+    params:
+      tmpdir: /mnt/ramdisk
 ```
 
 # Host Specific Settings
