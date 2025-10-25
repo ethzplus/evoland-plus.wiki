@@ -1,8 +1,18 @@
 # Overview
 
-The database will be a [DuckDB](https://duckdb.org/) file that includes the following information:
+The analytic workflow is centrally managed around a relational database. 
+The database will be a [DuckDB](https://duckdb.org/) file that includes the tables described below.
 
-- `config_t`: Configuration & Parametrization (struct/json)
+> [!TIP]
+> Managing model state is, in theory, possible by using declarative configuration files. During
+> early development of the package, it became clear that configuration files would need to be
+> hyperspecific to adequately describe all assumptions that go into a specific analysis. Adequately
+> implementing e.g. data ingestion for multiple sources would lead to a massive scope expansion of
+> the package. Hence, there is not currently a concept of declarative configuration in this database.
+> This may need to be revised.
+
+# Tables
+
 - `coords_t`: Landscape tessellation (base grid, polygons, centroids)
 - `periods_t`: Time periods metadata
 - `lulc_data_t` + `lulc_meta_t`: LULC data and metadata
@@ -14,13 +24,11 @@ The database will be a [DuckDB](https://duckdb.org/) file that includes the foll
 - `trans_models_t`: Storing model metadata and model objects.
 - `alloc_params_t`: Storing the allocation parametrization
 
-# Tables
-
 ```mermaid
 erDiagram
-    config_t {
-        struct config
-        blob r_obj
+    reporting_t {
+        string key PK
+        string value
     }
     coords_t {
         int id_coord PK
@@ -132,27 +140,19 @@ erDiagram
     alloc_params_t zero or more to 1 periods_t : "id_period"
 ```
 
-## `config_t`
+## `reporting_t`
 
-| pk  | colname | type   | description                                                             |
-| --- | ------- | ------ | ----------------------------------------------------------------------- |
-|     | config  | struct | A JSON of configuration parameters                                      |
-|     | r_obj   | blob   | A [qs](https://cran.r-project.org/package=qs) object for type stability |
-
-This table is imported from a single YAML file.
-To ensure that model parameters and data are kept in a compatible state, configuration/parameters should be read from this table.
-This setup _can_ be used to validate the database state.
-
-> Tacking additional scenarios onto the same database would require a host of additional assumptions about which parts of the database are tied to scenarios and which are not.
+This table is a simple key/value (varchar) store for reporting metadata.
+It contains information such as author, datetime, scenario title, etc.
 
 ## `coords_t`
 
 | pk  | colname      | type              | description                                   |
 | --- | ------------ | ----------------- | --------------------------------------------- |
 | \*  | id_coord     | int               | Unique ID for each reference coordinate pair  |
-|     | lon          | float             | aka x coord, CRS to be stored in `config_t`   |
-|     | lat          | float             | aka y coord, CRS to be stored in `config_t`   |
-|     | elevation    | float, nullable   | aka z coord, CRS to be stored in `config_t`   |
+|     | lon          | float             | aka x coord. TODO find CRS storage location   |
+|     | lat          | float             | aka y coord. TODO find CRS storage location   |
+|     | elevation    | float, nullable   | aka z coord. TODO find CRS storage location   |
 |     | region       | enum, nullable    | region, determined at population time         |
 |     | geom_polygon | polygon, nullable | If the point describes a surface, its polygon |
 
@@ -170,7 +170,7 @@ This table is either constructed based on reference grid specification (e.g. exi
 |     | is_extrapolated | bool | False if observation, true if extrapolated |
 
 This table identifies periods in the past and future.
-It is populated from the default configuration, with a start and end date each for observation and extrapolation, and a time step.
+It is populated using a start and end date for the observation period, and an end date for the extrapolation, plus a time step length.
 Each period is left-inclusive, i.e. in case of doubt assigned to the anterior class in a transition, not the posterior.
 
 ## `lulc_data_t` + `lulc_meta_t`
@@ -187,7 +187,6 @@ Each period is left-inclusive, i.e. in case of doubt assigned to the anterior cl
 `lulc_data_t` indicates that at a given place and time, a certain land use is detected/projected.
 To transform these sparse data for a given id_period to a dense matrix, you would join the `id_lulc` to the `coords_t`.
 If `coords_t` represents a dense raster, you can reshape the 1D-vector.
-If `coords_t` represents a sparse raster, you can use raster specs from the `config` table.
 If `coords_t` is irregular, you can rasterize according to your raster specs.
 
 | uniqueness | colname   | type           | description                          |
@@ -195,9 +194,8 @@ If `coords_t` is irregular, you can rasterize according to your raster specs.
 | \*         | id_coord  | int            | PK from `coords_t`                   |
 | \*         | id_lulc   | int            | PK from `lulc_meta_t`                |
 | \*         | id_period | int            | PK from `periods_t`                  |
-|            | date      | date, nullable | Exact date, if available [^datenull] |
 
-[^datenull]: Some observational datasets, e.g. the Swiss [_Surface Statistics_](https://www.bfs.admin.ch/bfs/de/home/statistiken/raum-umwelt/nomenklaturen/arealstatistik.html), may have exact dates associated with individual `id_coord, id_lulc` combinations. This can potentially be useful for auxiliary data.
+Some observational datasets, e.g. the Swiss [_Surface Statistics_](https://www.bfs.admin.ch/bfs/de/home/statistiken/raum-umwelt/nomenklaturen/arealstatistik.html), may have exact dates associated with individual `id_coord, id_lulc` combinations. If desired, these data should be added as predictors - e.g. in "number of years before or after the id_period".
 
 ## `pred_data_t` + `pred_meta_t`
 
@@ -222,7 +220,7 @@ If `coords_t` is irregular, you can rasterize according to your raster specs.
 | ---------- | --------- | ---------------- | --------------------- |
 | \*         | id_pred   | int              | PK from `pred_meta_t` |
 | \*         | id_coord  | int              | PK from `coords_t`    |
-| \*         | id_period | int              | PK from `periods_t`   |
+| \*         | id_period | int, nullable    | PK from `periods_t`   |
 |            | value     | float, int, bool | Predictor value       |
 
 ## `trans_meta_t`
