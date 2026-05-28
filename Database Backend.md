@@ -18,7 +18,7 @@ The database will be a [DuckDB](https://duckdb.org/) file that includes the tabl
 - `periods_t`: Time periods metadata
 - `runs_t`: Scenario/run hierarchy for multi-run simulations
 - `lulc_data_t` + `lulc_meta_t`: LULC data and metadata
-- `pred_data_t_*` + `pred_meta_t`: Predictor data (typed) and metadata
+- `pred_data_t` + `pred_meta_t`: Predictor data and metadata
 - `trans_meta_t`: Transition metadata, indicating the viability of modelling them from a statistical or conceptual point
 - `trans_preds_t`: Transitions and their associations to predictors (m to n relation)
 - `trans_rates_t`: Transition rates by period
@@ -27,6 +27,7 @@ The database will be a [DuckDB](https://duckdb.org/) file that includes the tabl
 - `trans_models_t`: Storing model metadata and model objects
 - `alloc_params_t`: Storing the allocation parametrization
 - `neighbors_t`: Neighbor relationships between coordinates
+- `trans_pot_t`: Per-coordinate transition potential (computed on demand)
 
 ```mermaid
 erDiagram
@@ -73,14 +74,16 @@ erDiagram
         string orig_format
         list sources
         string unit
-        map factor_levels
+        factor data_type
+        value fill_value
+        list factor_levels
     }
     pred_data_t {
         int id_run FK
+        int id_period FK
         int id_pred FK
         int id_coord FK
-        int id_period FK
-        value value
+        float value
     }
     trans_meta_t {
         int id_trans PK
@@ -92,15 +95,19 @@ erDiagram
         bool is_viable
     }
     trans_preds_t {
-        int id_pred PK_FK
-        int id_trans PK_FK
+        int id_run PK, FK
+        int id_pred PK, FK
+        int id_trans PK, FK
     }
     trans_rates_t {
-        int id_period PK_FK
-        int id_trans PK_FK
+        int id_run PK, FK
+        int id_period PK, FK
+        int id_trans PK, FK
+        int count
         float rate
     }
     intrv_meta_t {
+        int id_run PK, FK
         int id_intrv PK
         list id_period_list
         list id_trans_list
@@ -112,32 +119,41 @@ erDiagram
         map params
     }
     intrv_masks_t {
-        int id_intrv PK_FK
-        int id_coord PK_FK
+        int id_run PK, FK
+        int id_intrv PK, FK
+        int id_coord PK, FK
     }
     trans_models_t {
-        int id_trans FK
-        string model_family
-        map model_params
-        map goodness_of_fit
-        string fit_call
-        blob model_obj_part
-        blob model_obj_full
+        int id_run PK, FK
+        int id_trans PK, FK
+        string learner_id PK
+        map learner_params
+        blob learner_spec
+        map crossval_score
+        blob crossval_predictions
+        blob learner_full
     }
     alloc_params_t {
-        int id_run PK_FK
-        int id_trans PK_FK
+        int id_run PK, FK
+        int id_trans PK, FK
         float mean_patch_size
         float patch_size_variance
         float patch_isometry
         float frac_expander
         float frac_patcher
+        float similarity
     }
     neighbors_t {
-        int id_coord_origin PK_FK
-        int id_coord_neighbor PK_FK
+        int id_coord_origin PK, FK
+        int id_coord_neighbor PK, FK
         float distance
         factor distance_class
+    }
+    trans_pot_t {
+        int id_trans PK, FK
+        int id_period_post PK, FK
+        int id_coord PK, FK
+        float value
     }
 
     lulc_data_t zero or more to 1 coords_t : "id_coord"
@@ -155,20 +171,29 @@ erDiagram
 
     trans_preds_t zero or more to 1 pred_meta_t : "id_pred"
     trans_preds_t zero or more to 1 trans_meta_t : "id_trans"
+    trans_preds_t zero or more to 1 runs_t : "id_run"
 
     trans_rates_t zero or more to 1 periods_t : "id_period"
     trans_rates_t zero or more to 1 trans_meta_t : "id_trans"
+    trans_rates_t zero or more to 1 runs_t : "id_run"
 
+    intrv_meta_t zero or more to 1 runs_t : "id_run"
+    intrv_masks_t zero or more to 1 runs_t : "id_run"
     intrv_masks_t zero or more to 1 intrv_meta_t : "id_intrv"
     intrv_masks_t zero or more to 1 coords_t : "id_coord"
 
     trans_models_t zero or more to 1 trans_meta_t : "id_trans"
+    trans_models_t zero or more to 1 runs_t : "id_run"
 
     alloc_params_t zero or more to 1 trans_meta_t : "id_trans"
     alloc_params_t zero or more to 1 runs_t : "id_run"
 
     neighbors_t zero or more to 1 coords_t : "id_coord_origin"
     neighbors_t zero or more to 1 coords_t : "id_coord_neighbor"
+
+    trans_pot_t zero or more to 1 trans_meta_t : "id_trans"
+    trans_pot_t zero or more to 1 periods_t : "id_period_post"
+    trans_pot_t zero or more to 1 coords_t : "id_coord"
 
     runs_t zero or more to 1 runs_t : "parent_id_run"
 ```
@@ -197,20 +222,27 @@ Default keys set on DB initialization:
 | pk  | colname      | type              | description                                   |
 | --- | ------------ | ----------------- | --------------------------------------------- |
 | \*  | id_coord     | int               | Unique ID for each reference coordinate pair  |
-|     | lon          | float             | aka x coord. TODO find CRS storage location   |
-|     | lat          | float             | aka y coord. TODO find CRS storage location   |
-|     | elevation    | float, nullable   | aka z coord. TODO find CRS storage location   |
+|     | lon          | float             | aka x coord                                   |
+|     | lat          | float             | aka y coord                                   |
+|     | elevation    | float, nullable   | aka z coord                                   |
 |     | geom_polygon | polygon, nullable | If the point describes a surface, its polygon |
 
 The `coords_t` table specifies the basic coordinates at which the model is set up and run.
 Because these coordinates will often also refer to a surface, a polygon describing each surface may be stored alongside the lat/lon coordinates.
 This table is either constructed based on reference grid specification (e.g. existing LULC data) or derived from parameters (e.g. a hexagonal grid with edge length S and origin at (P, Q)).
 
+An optional `region` column of type factor may also be present; it is preserved and cast if supplied.
+
 Additional attributes are stored as table metadata (via `setattr`):
 
 - `epsg`: EPSG code for the coordinate reference system
 - `xmin`, `xmax`, `ymin`, `ymax`: Bounding box extent
 - `resolution`: Grid resolution (for regular grids)
+
+> [!NOTE]
+> The CRS is currently stored only as a table attribute, not as a persisted column. There is no
+> dedicated column for it in `coords_t`. This may need to be revisited for full round-trip
+> reproducibility.
 
 ## `periods_t`
 
@@ -240,13 +272,13 @@ This table supports multi-run simulations and scenario management. Run ID 0 is r
 
 `lulc_meta_t` describes metadata for each Land Use / Land Cover class.
 
-| pk  | colname     | type | description                                               |
-| --- | ----------- | ---- | --------------------------------------------------------- |
-| \*  | id_lulc     | int  | Unique ID for each land use class                         |
-|     | name        | str  | Name for use in code and queries, e.g. `forest_dense`     |
-|     | pretty_name | str  | Long name for plots/output e.g. _Dense/Old Growth Forest_ |
-|     | description | str  | Long description / operationalisation                     |
-|     | src_classes | list | List of source class IDs that map to this class           |
+| pk  | colname     | type             | description                                               |
+| --- | ----------- | ---------------- | --------------------------------------------------------- |
+| \*  | id_lulc     | int              | Unique ID for each land use class                         |
+|     | name        | str (unique key) | Name for use in code and queries, e.g. `forest_dense`     |
+|     | pretty_name | str              | Long name for plots/output e.g. _Dense/Old Growth Forest_ |
+|     | description | str              | Long description / operationalisation                     |
+|     | src_classes | list             | List of source class IDs that map to this class           |
 
 The `src_classes` column allows mapping from source data class IDs to the harmonized LULC classes used in the model.
 
@@ -255,47 +287,52 @@ To transform these sparse data for a given id_period to a dense matrix, you woul
 If `coords_t` represents a dense raster, you can reshape the 1D-vector.
 If `coords_t` is irregular, you can rasterize according to your raster specs.
 
-| uniqueness | colname   | type          | description                   |
-| ---------- | --------- | ------------- | ----------------------------- |
-| \*         | id_run    | int, optional | FK from `runs_t` (0 for base) |
-| \*         | id_coord  | int           | FK from `coords_t`            |
-|            | id_lulc   | int           | FK from `lulc_meta_t`         |
-| \*         | id_period | int           | FK from `periods_t`           |
+| uniqueness | colname   | type | description                   |
+| ---------- | --------- | ---- | ----------------------------- |
+| \*         | id_run    | int  | FK from `runs_t` (0 for base) |
+| \*         | id_coord  | int  | FK from `coords_t`            |
+|            | id_lulc   | int  | FK from `lulc_meta_t`         |
+| \*         | id_period | int  | FK from `periods_t`           |
 
-The table is partitioned by `(id_run, id_period)` for efficient storage and retrieval.
+The table is partitioned by `id_run` for efficient storage and retrieval.
 
 Some observational datasets, e.g. the Swiss [_Surface Statistics_](https://www.bfs.admin.ch/bfs/de/home/statistiken/raum-umwelt/nomenklaturen/arealstatistik.html), may have exact dates associated with individual `id_coord, id_lulc` combinations. If desired, these data should be added as predictors - e.g. in "number of years before or after the id_period".
 
-## `pred_data_t_*` + `pred_meta_t`
+## `pred_data_t` + `pred_meta_t`
 
 `pred_meta_t` describes metadata for each predictor.
 
-| pk  | colname       | type                          | description                                            |
-| --- | ------------- | ----------------------------- | ------------------------------------------------------ |
-| \*  | id_pred       | int (autoincrement)           | Unique ID for each predictor                           |
-|     | name          | str (unique key)              | Name for use in code and queries, e.g. `distance_road` |
-|     | pretty_name   | str                           | Name of the predictor, e.g. _Distance To Closest Road_ |
-|     | description   | str, nullable                 | Long description / operationalisation                  |
-|     | orig_format   | str, nullable                 | Orig. format: "polygons, annual", "100m raster, daily" |
-|     | sources       | list of structs (url, md5sum) | Where the data were fetched (maybe validate URL)       |
-|     | unit          | str, nullable                 | SI-compatible unit, nullable for categorical values    |
-|     | factor_levels | map, nullable                 | {int: str} map to recover factor levels                |
+| pk  | colname       | type                                       | description                                            |
+| --- | ------------- | ------------------------------------------ | ------------------------------------------------------ |
+| \*  | id_pred       | int (autoincrement)                        | Unique ID for each predictor                           |
+|     | name          | str (unique key)                           | Name for use in code and queries, e.g. `distance_road` |
+|     | pretty_name   | str                                        | Name of the predictor, e.g. _Distance To Closest Road_ |
+|     | description   | str, nullable                              | Long description / operationalisation                  |
+|     | orig_format   | str, nullable                              | Orig. format: "polygons, annual", "100m raster, daily" |
+|     | sources       | list of structs (url, md5sum)              | Where the data were fetched (maybe validate URL)       |
+|     | unit          | str, nullable                              | SI-compatible unit, nullable for categorical values    |
+|     | data_type     | factor (int, float, bool, factor, ordered) | Data type for coercion of stored values                |
+|     | fill_value    | any, nullable                              | Value substituted for missing coordinate points        |
+|     | factor_levels | list of character vectors                  | Ordered level labels when `data_type = "factor"`       |
 
-`pred_data_t` is not actually a single table: multiple tables are employed to efficiently store different data types:
+`pred_data_t` stores the actual predictor observations. All predictor types share a single table and a single `value` column stored as float. The `data_type` and `factor_levels` columns in `pred_meta_t` are used to coerce values back to their correct type when reading.
 
-- `pred_data_t_float`: Floating-point predictor values
-- `pred_data_t_int`: Integer predictor values (also holds factor values, see `factor_levels` above)
-- `pred_data_t_bool`: Boolean predictor values
+| uniqueness | colname   | type  | description                   |
+| ---------- | --------- | ----- | ----------------------------- |
+| \*         | id_run    | int   | FK from `runs_t` (0 for base) |
+| \*         | id_period | int   | FK from `periods_t`           |
+| \*         | id_pred   | int   | FK from `pred_meta_t`         |
+| \*         | id_coord  | int   | FK from `coords_t`            |
+|            | value     | float | Predictor value               |
 
-| uniqueness | colname   | type             | description                     |
-| ---------- | --------- | ---------------- | ------------------------------- |
-| \*         | id_run    | int, optional    | FK from `runs_t` (0 for base)   |
-| \*         | id_pred   | int              | FK from `pred_meta_t`           |
-| \*         | id_coord  | int              | FK from `coords_t`              |
-| \*         | id_period | int              | FK from `periods_t`             |
-|            | value     | float, int, bool | Predictor value (type-specific) |
+The table is partitioned by `(id_run, id_period)` for efficient storage and retrieval.
 
-The tables are partitioned by `(id_run, id_period)` for efficient storage and retrieval.
+> [!NOTE]
+> Earlier versions of the design split predictor storage into typed sub-tables
+> (`pred_data_t_float`, `pred_data_t_int`, `pred_data_t_bool`). The current implementation
+> uses a single `pred_data_t` with a `float` value column for all types. The `data_type` field
+> in `pred_meta_t` is used for coercion on read. Factor predictors are stored as integers and
+> reconstructed using `factor_levels`.
 
 ## `trans_meta_t`
 
@@ -327,6 +364,7 @@ In the absence of a feature selection step, it would default to the cartesian pr
 
 | uniqueness | colname  | type | description            |
 | ---------- | -------- | ---- | ---------------------- |
+| \*         | id_run   | int  | FK from `runs_t`       |
 | \*         | id_pred  | int  | FK from `pred_meta_t`  |
 | \*         | id_trans | int  | FK from `trans_meta_t` |
 
@@ -334,34 +372,38 @@ In the absence of a feature selection step, it would default to the cartesian pr
 
 Stores transition rates (probabilities) for each transition type in each time period. Historical rates are calculated from observed transitions, and future rates can be extrapolated using linear regression.
 
-| uniqueness | colname   | type  | description                            |
-| ---------- | --------- | ----- | -------------------------------------- |
-| \*         | id_period | int   | FK from `periods_t`                    |
-| \*         | id_trans  | int   | FK from `trans_meta_t`                 |
-|            | rate      | float | Transition rate (0 to 1, non-negative) |
+| uniqueness | colname   | type  | description                                                          |
+| ---------- | --------- | ----- | -------------------------------------------------------------------- |
+| \*         | id_run    | int   | FK from `runs_t`                                                     |
+| \*         | id_period | int   | FK from `periods_t`                                                  |
+| \*         | id_trans  | int   | FK from `trans_meta_t`                                               |
+|            | count     | int   | Absolute count of transitions observed in this (id_trans, id_period) |
+|            | rate      | float | Transition rate: count / total anterior-class cells (non-negative)   |
 
 ## `intrv_masks_t` + `intrv_meta_t`
 
 Tables containing auxiliary information for _interventions_, that is: manipulations of LULC transition potential, or outright overrides of LULC change predictions.
 `intrv_meta_t` describes metadata for each intervention.
 
-| pk  | colname        | type                          | §§                                                        |
-| --- | -------------- | ----------------------------- | --------------------------------------------------------- |
-| \*  | id_intrv       | int                           | Unique ID for each intervention                           |
-|     | id_period_list | list(int)                     | Associated periods for intervention                       |
-|     | id_trans_list  | list(int)                     | Associated transitions for intervention                   |
-|     | pre_allocation | bool                          | Whether intervention occurs before allocation step        |
-|     | name           | str                           | Name for use in code and queries, e.g. `pa_expansion`     |
-|     | pretty_name    | str                           | Name of the intervention, e.g. _Protected Area Expansion_ |
-|     | description    | str                           | Long description / operationalisation                     |
-|     | sources        | list of structs (url, md5sum) | Where the data were fetched (maybe validate URL)          |
-|     | params         | map                           | Intervention parameters, structured as key-value pairs    |
+| pk  | uniqueness | colname        | type                          | description                                               |
+| --- | ---------- | -------------- | ----------------------------- | --------------------------------------------------------- |
+| \*  | \*         | id_run         | int                           | FK from `runs_t`                                          |
+| \*  | \*         | id_intrv       | int                           | Unique ID for each intervention (unique within id_run)    |
+|     |            | id_period_list | list(int)                     | Associated periods for intervention                       |
+|     |            | id_trans_list  | list(int)                     | Associated transitions for intervention                   |
+|     |            | pre_allocation | bool                          | Whether intervention occurs before allocation step        |
+|     |            | name           | str                           | Name for use in code and queries, e.g. `pa_expansion`     |
+|     |            | pretty_name    | str                           | Name of the intervention, e.g. _Protected Area Expansion_ |
+|     |            | description    | str                           | Long description / operationalisation                     |
+|     |            | sources        | list of structs (url, md5sum) | Where the data were fetched (maybe validate URL)          |
+|     |            | params         | map                           | Intervention parameters, structured as key-value pairs    |
 
 `intrv_masks_t` is used to store intervention masks, defining which coordinate pairs are affected by each intervention.
-The presence of `(id_intrv, id_coord)` indicates a positive mask value, i.e. a given coordinate pair is affected by a given intervention.
+The presence of `(id_run, id_intrv, id_coord)` indicates a positive mask value, i.e. a given coordinate pair is affected by a given intervention for a given run.
 
 | uniqueness | colname  | type | description            |
 | ---------- | -------- | ---- | ---------------------- |
+| \*         | id_run   | int  | FK from `runs_t`       |
 | \*         | id_intrv | int  | FK from `intrv_meta_t` |
 | \*         | id_coord | int  | FK from `coords_t`     |
 
@@ -372,35 +414,36 @@ The table is populated in the following manner:
 
 1. For each transition, split into a training and validation set
 2. Try out many model specifications, write model and metadata to this table
-3. Identify best performing models (group by `id_trans`; sort by `goodness_of_fit['some_metric']`; limit to 1)
+3. Identify best performing models (group by `id_trans`; sort by `crossval_score['some_metric']`; limit to 1)
 4. Refit best models on full data
 
-| uniqueness | colname         | type | description                                                       |
-| ---------- | --------------- | ---- | ----------------------------------------------------------------- |
-| \*         | id_trans        | int  | FK from `trans_meta_t`                                            |
-|            | model_family    | str  | may also be enum; e.g., `rf`, `glm_binomial`, `ranger`            |
-|            | model_params    | map  | Map of model (hyper) parameters                                   |
-|            | goodness_of_fit | map  | Map of various measures of fit, e.g. [ROC AUC][rocauc]            |
-| \*         | fit_call        | str  | Deparsed fit function call for reproducibility                    |
-|            | model_obj_part  | blob | BLOB of serialized model object used to establish goodness of fit |
-|            | model_obj_full  | blob | BLOB of serialized model object used in extrapolation phase       |
+| uniqueness | colname              | type | description                                                                                         |
+| ---------- | -------------------- | ---- | --------------------------------------------------------------------------------------------------- |
+| \*         | id_run               | int  | FK from `runs_t`                                                                                    |
+| \*         | id_trans             | int  | FK from `trans_meta_t`                                                                              |
+| \*         | learner_id           | str  | mlr3 learner key, e.g. `"classif.ranger"`                                                           |
+|            | learner_params       | map  | Map of atomic scalar learner hyperparameters for querying                                           |
+|            | learner_spec         | blob | BLOB of serialized untrained mlr3 `Learner`; for AutoTuners, the optimal inner learner after tuning |
+|            | crossval_score       | map  | Map of cross-validation performance scores (from `prediction$score(measures)`)                      |
+|            | crossval_predictions | blob | BLOB of serialized mlr3 `PredictionClassif` on the held-out test split                              |
+|            | learner_full         | blob | BLOB of serialized trained mlr3 `Learner` fitted on the full dataset, used for extrapolation        |
 
 [rocauc]: https://en.wikipedia.org/wiki/Receiver_operating_characteristic#Area_under_the_curve
 
-The `fit_call` column stores a deparsed R function that can be reconstructed using `str2lang()` and called with different data to reproduce the model fitting process.
+The `learner_spec` blob captures the complete learner configuration and can be deserialized with `qs2::qs_deserialize()` to reproduce the model fitting process. The `learner_full` blob is populated in a second pass by refitting the best cross-validated learner on the full dataset.
 
 ## `alloc_params_t`
 
-| uniqueness | colname             | type  | description                                                      |
-| ---------- | ------------------- | ----- | ---------------------------------------------------------------- |
-| \*         | id_run              | int   | FK from `runs_t` (0 = unperturbed base estimate)                 |
-| \*         | id_trans            | int   | FK from `trans_meta_t`                                           |
-|            | mean_patch_size     | float | Mean area of new patches (in cell units)                         |
-|            | patch_size_variance | float | Standard deviation of patch area                                 |
-|            | patch_isometry      | float | Measure of patch shape regularity (Dinamica patcher parameter)   |
-|            | frac_expander       | float | Fraction of transition cells adjacent to existing patches [0, 1] |
-|            | frac_patcher        | float | Fraction of transition cells forming new patches [0, 1]          |
-
+| uniqueness | colname             | type  | description                                                                                          |
+| ---------- | ------------------- | ----- | ---------------------------------------------------------------------------------------------------- |
+| \*         | id_run              | int   | FK from `runs_t` (0 = unperturbed base estimate)                                                     |
+| \*         | id_trans            | int   | FK from `trans_meta_t`                                                                               |
+|            | mean_patch_size     | float | Mean area of new patches (in cell units)                                                             |
+|            | patch_size_variance | float | Standard deviation of patch area                                                                     |
+|            | patch_isometry      | float | Measure of patch shape regularity (Dinamica patcher parameter)                                       |
+|            | frac_expander       | float | Fraction of transition cells adjacent to existing patches [0, 1]                                     |
+|            | frac_patcher        | float | Fraction of transition cells forming new patches [0, 1]                                              |
+|            | similarity          | float | Fuzzy similarity score from allocation evaluation (see `eval_alloc_params_t()`); `NA` until computed |
 
 The allocation strategy (e.g. establishment of new patches of a particular LULC, expansion of existing patches) stores parameters in this table. The table supports multiple perturbed versions of parameters for sensitivity analysis, with `id_run = 0` representing the unperturbed best estimate.
 
@@ -419,6 +462,24 @@ Stores neighbor relationships between coordinates, computed using a spatial hash
 
 This table is populated by `create_neighbors_t()` which accepts a `max_distance` parameter and optional `distance_breaks` for classifying neighbors into distance bands.
 
+## `trans_pot_t`
+
+Stores the per-coordinate transition potential (probability) for each viable transition type and each future period. Values are in [0, 1] and are normalized per `id_coord` so that the sum of all transition potentials at a single coordinate does not exceed 1.
+
+This table is computed on demand by `predict_trans_pot()` and is not persisted between sessions by default (it is listed as a derived/computed table in the Views section below, but has a full schema and class definition).
+
+| uniqueness | colname        | type  | description                                |
+| ---------- | -------------- | ----- | ------------------------------------------ |
+| \*         | id_trans       | int   | FK from `trans_meta_t`                     |
+| \*         | id_period_post | int   | FK from `periods_t` (the posterior period) |
+| \*         | id_coord       | int   | FK from `coords_t`                         |
+|            | value          | float | Transition potential in [0, 1]             |
+
+> [!NOTE]
+> `trans_pot_t` does not carry an `id_run` column in its current schema, unlike most other
+> tables that hold run-specific results. If multi-run transition potential storage is needed
+> in the future, `id_run` will need to be added.
+
 # Views
 
 These may be employed once it emerges what data specific processing steps require.
@@ -426,6 +487,7 @@ These may be employed once it emerges what data specific processing steps requir
 Notable derived tables (not persisted, computed on demand):
 
 - `trans_v`: Transitions view computed from consecutive LULC observations
-- `trans_pred_data_v`: Wide-format predictor data for transition modeling
-- `pred_data_wide_v`: Wide-format predictor data for a given period
-- `trans_pot_t`: Transition potential computed from fitted models (see `predict_trans_pot()`)
+- `trans_pred_data_v`: Wide-format predictor data for transition modeling (columns `id_coord`, `id_period_anterior`, `did_transition`, and one `id_pred_{n}` column per predictor)
+- `pred_data_wide_v`: Wide-format predictor data for a given period and transition (columns `id_coord` and one `id_pred_{n}` column per predictor)
+- `trans_pot_t`: Transition potential computed from fitted models (see `predict_trans_pot()`); see schema in [`trans_pot_t`](#trans_pot_t) above
+- `pred_data_available_v`: Diagnostic view indicating which predictors are fully populated across all runs and periods
