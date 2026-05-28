@@ -89,7 +89,7 @@ Computed views that don't store additional data:
 #### Query Methods
 
 - `trans_pred_data_v(id_trans, id_period, id_pred, na_value)` - Wide table of transition results and predictor data
-- `pred_data_wide_v(id_trans, id_period, na_value)` - Wide predictor data for transition probability prediction
+- `pred_data_wide_v(id_trans, id_period, na_value)` - Wide predictor data for transition potential prediction
 - `trans_rates_dinamica_v(id_period)` - Transition rates formatted for Dinamica export
 - `lulc_data_as_rast(extent, resolution, id_period)` - Convert LULC data to terra SpatRast
 
@@ -98,7 +98,7 @@ Computed views that don't store additional data:
 - `set_full_trans_preds(overwrite)` - Initialize full transition-predictor relationships
 - `get_pruned_trans_preds_t(filter_fun, na_value, cores, ...)` - Feature selection for transitions
 - `fit_partial_models(fit_fun, gof_fun, sample_frac, seed, na_value, cores, ...)` - Fit models on stratified samples
-- `fit_full_models(partial_models, gof_criterion, maximize, na_value, cores)` - Refit best models on full data
+- `fit_full_models(partial_models, select_score, select_maximize, na_value, cores)` - Refit best models on full data
 - `predict_trans_pot(id_period)` - Predict transition potential
 
 #### Allocation Methods
@@ -293,8 +293,8 @@ partial_models <- db$fit_partial_models(
 # Select best models and refit on full data
 full_models <- db$fit_full_models(
   partial_models = partial_models,
-  gof_criterion = "auc",
-  maximize = TRUE,
+  select_score = "classif.auc",
+  select_maximize = TRUE,
   cores = 4
 )
 
@@ -309,7 +309,7 @@ obs_rates <- create_obs_trans_rates_t(db$trans_v, db$trans_meta_t)
 db$trans_rates_t <- obs_rates
 
 # Extrapolate to future periods
-db$trans_rates_t <- create_extr_trans_rates_t(obs_rates, db$periods_t)
+db$trans_rates_t <- extrapolate_trans_rates(obs_rates, db$periods_t)
 ```
 
 #### Allocation Parameters
